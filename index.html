@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quicko — Microservices Pioneer Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+<style>
+/* ─── RESET ─── */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;scroll-padding-top:80px;}
+body{background:#F4EFE6;color:#080808;font-family:'DM Mono',monospace;overflow-x:hidden;cursor:none;}
+ 
+/* ─── TOKENS ─── */
+:root{
+  --bk:#080808; --wh:#F4EFE6;
+  --yw:#F5E642; --pk:#FF2D78;
+  --gn:#1DFFA0; --bl:#1D6FFF; --or:#FF5C1A;
+  --bd:2.5px solid #080808;
+  --sh:5px 5px 0 #080808;
+  --shl:8px 8px 0 #080808;
+}
+ 
+/* ─── CURSOR ─── */
+#cdot,#cring{position:fixed;pointer-events:none;z-index:10000;transform:translate(-50%,-50%);}
+#cdot{width:7px;height:7px;background:var(--bk);border-radius:50%;}
+#cring{width:36px;height:36px;border:2px solid var(--bk);border-radius:50%;
+  transition:width .28s,height .28s,border-radius .28s,background .28s;}
+#cring.on{width:58px;height:58px;border-radius:6px;background:var(--yw);mix-blend-mode:multiply;}
+ 
+/* ════════════════════════════════════════════
+   LOADING SCREEN
+════════════════════════════════════════════ */
+#loader{
+  position:fixed;inset:0;z-index:9000;
+  background:var(--bk);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  gap:0; will-change:transform;
+}
+ 
+/* stroke-draw start state — fully invisible */
+#n1, #n2 { stroke-dasharray:80; stroke-dashoffset:80; }
+#n3 { stroke-dasharray:160; stroke-dashoffset:160; }
+#c1, #c2, #c3 { stroke-dasharray:30; stroke-dashoffset:30; }
+#t1 { stroke-dasharray:40; stroke-dashoffset:40; }
+#t2 { opacity:0; transform-origin:130px 95px; }
+ 
+#lsvg{
+  width:270px; height:233px; /* 270 × (125/145) */
+  display:block; overflow:visible;
+  margin-bottom:2.4rem;
+}
+ 
+/* brand block */
+#lbrand{
+  text-align:center; opacity:0; transform:translateY(16px);
+}
+#lname{
+  font-family:'Unbounded',sans-serif; font-weight:900;
+  font-size:2.6rem; letter-spacing:-.044em; line-height:1;
+  color:#fff;
+}
+#lname .yw{color:var(--yw);}
+#lsub{
+  font-size:.6rem; color:rgba(255,255,255,.3);
+  letter-spacing:.22em; text-transform:uppercase;
+  margin-top:.6rem;
+}
+ 
+/* progress */
+#lprogrow{
+  display:flex; align-items:center; gap:1rem;
+  margin-top:3.2rem; opacity:0;
+}
+#lbar{ width:260px; height:2px; background:rgba(255,255,255,.08); border-radius:2px; overflow:hidden; }
+#lfill{ height:100%; width:0%; background:var(--yw); border-radius:2px; }
+#lpct{
+  font-family:'Unbounded',sans-serif; font-size:.6rem;
+  font-weight:400; color:rgba(255,255,255,.28); min-width:2.8rem; text-align:right;
+}
+ 
+/* ─── NAV ─── */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:200;
+  background:var(--yw);border-bottom:var(--bd);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 2.4rem;height:62px;transform:translateY(-100%);
+}
+.nlogo{display:flex;align-items:center;gap:.4rem;text-decoration:none;}
+.nlogo-svg{display:block;width:43px;height:37px;overflow:visible;}
+.nlogo-txt{
+  font-family:'Unbounded',sans-serif;font-weight:900;
+  font-size:1.1rem;letter-spacing:-.044em;color:var(--bk);line-height:1;
+}
+.nlinks{display:flex;list-style:none;}
+.nlinks li a{
+  display:block;padding:.48rem 1.05rem;font-size:.68rem;font-weight:500;
+  text-decoration:none;color:var(--bk);border:var(--bd);border-right:none;
+  letter-spacing:.1em;text-transform:uppercase;transition:background .12s,color .12s;
+}
+.nlinks li:last-child a{border-right:var(--bd);}
+.nlinks li a:hover{background:var(--bk);color:var(--yw);}
+.ncta{
+  background:var(--bk);color:var(--yw);border:var(--bd);box-shadow:var(--sh);
+  padding:.48rem 1.25rem;font-family:'Unbounded',sans-serif;
+  font-size:.62rem;font-weight:700;text-decoration:none;
+  letter-spacing:.06em;text-transform:uppercase;transition:transform .12s,box-shadow .12s;
+}
+.ncta:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--bk);}
+ 
+/* ─── HERO ─── */
+.hero{
+  position:relative;min-height:100vh;
+  display:flex;flex-direction:column;justify-content:flex-end;
+  padding:80px 2.4rem 2.4rem;overflow:hidden;border-bottom:var(--bd);
+}
+#tc{position:absolute;inset:0;z-index:0;}
+.hi{
+  position:relative;z-index:2;
+  display:grid;grid-template-columns:1fr auto;
+  align-items:end;gap:2rem;padding-top:2rem;
+}
+.hbadge{
+  display:inline-flex;align-items:center;gap:.5rem;
+  background:var(--bk);color:var(--gn);padding:.32rem .85rem;
+  font-size:.62rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;
+  margin-bottom:1.8rem;opacity:0;
+}
+.bp{width:6px;height:6px;background:var(--gn);border-radius:50%;animation:blink 1.3s ease-in-out infinite;}
+h1{
+  font-family:'Unbounded',sans-serif;font-weight:900;
+  font-size:clamp(3.8rem,9vw,9.2rem);line-height:.9;letter-spacing:-.048em;
+}
+.hl{overflow:hidden;display:block;}
+.hw{display:inline-block;transform:translateY(112%);}
+.fpk{color:var(--pk);} .fst{-webkit-text-stroke:3px var(--bk);color:transparent;}
+.hr{text-align:right;max-width:258px;opacity:0;}
+.hr p{font-size:.78rem;line-height:1.78;color:rgba(0,0,0,.6);margin-bottom:1.4rem;}
+.hbtn{
+  display:inline-flex;align-items:center;gap:.55rem;
+  background:var(--gn);color:var(--bk);border:var(--bd);box-shadow:var(--sh);
+  padding:.72rem 1.35rem;font-family:'Unbounded',sans-serif;
+  font-size:.62rem;font-weight:700;text-decoration:none;
+  letter-spacing:.05em;text-transform:uppercase;transition:transform .12s,box-shadow .12s;
+}
+.hbtn:hover{transform:translate(-3px,-3px);box-shadow:var(--shl);}
+.hstats{
+  border-top:var(--bd);margin-top:2.2rem;padding-top:1.4rem;
+  display:flex;gap:0;position:relative;z-index:2;
+}
+.hst{flex:1;padding:0 2rem 0 0;border-right:var(--bd);opacity:0;}
+.hst:last-child{border-right:none;padding-left:2rem;padding-right:0;}
+.hst:not(:first-child){padding-left:2rem;}
+.sn{font-family:'Unbounded',sans-serif;font-weight:900;font-size:2.7rem;line-height:1;letter-spacing:-.044em;}
+.sl{font-size:.62rem;opacity:.5;letter-spacing:.08em;text-transform:uppercase;margin-top:.28rem;}
+ 
+/* ─── MARQUEE BAR ─── */
+.mbar{overflow:hidden;border-bottom:var(--bd);background:var(--bk);padding:.85rem 0;}
+.mtrack{display:flex;gap:2.5rem;animation:msc 14s linear infinite;width:max-content;}
+.mi{font-family:'Unbounded',sans-serif;font-size:.72rem;font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;}
+.my{color:var(--yw);}.mp{color:var(--pk);}.mg{color:var(--gn);}
+.mb{color:var(--bl);}.mo{color:var(--or);}
+.ms{color:rgba(255,255,255,.12);margin:0 .5rem;}
+ 
+/* ─── BENTO ─── */
+.bento{padding:2rem 2.4rem;display:grid;grid-template-columns:repeat(12,1fr);gap:1.1rem;}
+.card{
+  border:var(--bd);box-shadow:var(--sh);border-radius:3px;padding:1.75rem;
+  position:relative;overflow:hidden;opacity:0;transform:translateY(16px);
+  transition:box-shadow .17s;
+}
+.card.vis{opacity:1;transform:translateY(0);}
+.card:hover{transform:translate(-3px,-3px)!important;box-shadow:var(--shl);}
+.cy{background:var(--yw);}.cpk{background:var(--pk);}
+.cg{background:var(--gn);}.cbl{background:var(--bl);}
+.cbk{background:var(--bk);color:#F4EFE6;}.cw{background:#F4EFE6;}.co{background:var(--or);}
+ 
+/* grid */
+.ga{grid-column:1/span 5;grid-row:1/span 2;min-height:340px;}
+.gs1{grid-column:6/span 3;grid-row:1;}.gs2{grid-column:9/span 4;grid-row:1;}
+.gs3{grid-column:6/span 3;grid-row:2;}.gst{grid-column:9/span 4;grid-row:2;}
+.gmb{grid-column:1/span 12;grid-row:3;}
+.gv1{grid-column:1/span 3;grid-row:4;}.gv2{grid-column:4/span 3;grid-row:4;}
+.gv3{grid-column:7/span 3;grid-row:4;}.gv4{grid-column:10/span 3;grid-row:4;}
+.gpr{grid-column:1/span 6;grid-row:5;}.gq{grid-column:7/span 6;grid-row:5;}
+.gp1{grid-column:1/span 4;grid-row:6;}.gp2{grid-column:5/span 4;grid-row:6;}
+.gp3{grid-column:9/span 4;grid-row:6;}
+.gct{grid-column:1/span 7;grid-row:7/span 2;min-height:300px;}
+.gex{grid-column:8/span 5;grid-row:7;}.gcn{grid-column:8/span 5;grid-row:8;}
+ 
+/* card atoms */
+.cl{display:inline-block;font-size:.58rem;font-weight:500;letter-spacing:.18em;
+  text-transform:uppercase;border:1.5px solid currentColor;padding:.17rem .52rem;
+  margin-bottom:.95rem;opacity:.5;}
+.ch{font-family:'Unbounded',sans-serif;font-weight:900;letter-spacing:-.03em;line-height:1.04;}
+.xl{font-size:clamp(1.5rem,2.2vw,2rem);margin-bottom:.85rem;}
+.lg{font-size:1.25rem;margin-bottom:.65rem;}
+.md{font-size:.95rem;margin-bottom:.45rem;}
+.cb{font-size:.74rem;line-height:1.82;opacity:.66;}
+.dc{position:absolute;border-radius:50%;border:16px solid rgba(0,0,0,.07);pointer-events:none;}
+.dc1{width:125px;height:125px;bottom:-28px;right:-28px;}
+.dc2{width:52px;height:52px;bottom:64px;right:50px;border-width:7px;}
+.bn{font-family:'Unbounded',sans-serif;font-weight:900;font-size:3rem;line-height:1;letter-spacing:-.05em;}
+.bl{font-size:.62rem;opacity:.58;letter-spacing:.1em;text-transform:uppercase;margin-top:.32rem;}
+/* ms banner */
+.mbi{display:flex;align-items:center;gap:2rem;padding:.5rem 0;}
+.mbt{font-family:'Unbounded',sans-serif;font-weight:900;
+  font-size:clamp(1.1rem,2.2vw,1.8rem);letter-spacing:-.03em;white-space:nowrap;}
+.mbd{width:6px;height:6px;background:var(--yw);border-radius:50%;flex-shrink:0;}
+.mbs{overflow:hidden;flex:1;}
+.mbr{display:flex;gap:3rem;animation:msc 20s linear infinite;width:max-content;}
+.mbc{font-family:'Unbounded',sans-serif;font-size:.72rem;font-weight:700;
+  color:rgba(255,255,255,.4);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;}
+/* svc */
+.si{width:36px;height:36px;border:var(--bd);display:flex;align-items:center;
+  justify-content:center;font-size:.62rem;font-weight:700;letter-spacing:.04em;
+  font-family:'Unbounded',sans-serif;margin-bottom:1rem;background:rgba(0,0,0,.07);}
+.sd{font-size:.71rem;line-height:1.72;opacity:.64;}
+/* steps */
+.steps{display:flex;margin-top:1.35rem;}
+.step{flex:1;padding:.95rem .65rem;border:var(--bd);border-right:none;
+  text-align:center;transition:background .17s;cursor:default;}
+.step:last-child{border-right:var(--bd);}
+.step:hover{background:rgba(0,0,0,.09);}
+.stn{font-family:'Unbounded',sans-serif;font-weight:900;font-size:1.7rem;
+  opacity:.17;line-height:1;letter-spacing:-.04em;}
+.stt{font-size:.6rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;margin-top:.32rem;opacity:.68;}
+/* quote */
+.bq{font-family:'Unbounded',sans-serif;font-size:clamp(1rem,1.65vw,1.42rem);
+  font-weight:900;line-height:1.2;letter-spacing:-.03em;}
+.bq .qh{background:var(--yw);color:var(--bk);padding:0 .28rem;}
+/* project */
+.pn{font-size:.58rem;font-weight:500;letter-spacing:.15em;text-transform:uppercase;opacity:.42;margin-bottom:.65rem;}
+.ptags{display:flex;flex-wrap:wrap;gap:.32rem;margin-top:.85rem;}
+.pt{font-size:.57rem;font-weight:500;letter-spacing:.07em;text-transform:uppercase;
+  border:1.5px solid currentColor;padding:.16rem .48rem;opacity:.52;}
+.pa{position:absolute;bottom:1.35rem;right:1.35rem;font-family:'Unbounded',sans-serif;
+  font-weight:900;font-size:1.2rem;opacity:.18;transition:opacity .17s,transform .17s;}
+.card:hover .pa{opacity:1;transform:translate(3px,-3px);}
+/* cta */
+.ctah{font-family:'Unbounded',sans-serif;font-weight:900;
+  font-size:clamp(2rem,3.2vw,3.6rem);line-height:.95;letter-spacing:-.046em;margin-bottom:1.85rem;}
+.ctah .inv{-webkit-text-stroke:2px #F4EFE6;color:transparent;}
+.cbtns{display:flex;gap:.75rem;flex-wrap:wrap;position:relative;z-index:1;}
+.cbtn{display:inline-flex;align-items:center;gap:.5rem;padding:.82rem 1.5rem;
+  font-family:'Unbounded',sans-serif;font-size:.62rem;font-weight:700;
+  letter-spacing:.05em;text-transform:uppercase;text-decoration:none;
+  border:var(--bd);transition:transform .12s,box-shadow .12s;}
+.sol{background:var(--yw);color:var(--bk);box-shadow:5px 5px 0 rgba(255,255,255,.28);border-color:rgba(255,255,255,.4);}
+.gho{background:transparent;color:#F4EFE6;box-shadow:5px 5px 0 rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);}
+.cbtn:hover{transform:translate(-3px,-3px);}
+.sol:hover{box-shadow:8px 8px 0 rgba(255,255,255,.4);}
+.gho:hover{box-shadow:8px 8px 0 rgba(255,255,255,.2);}
+.cdeco{position:absolute;font-family:'Unbounded',sans-serif;font-weight:900;
+  font-size:9rem;opacity:.04;bottom:-1.5rem;right:0;line-height:1;letter-spacing:-.06em;pointer-events:none;color:#fff;}
+/* sticker */
+.stk{display:inline-block;font-family:'Unbounded',sans-serif;font-size:.58rem;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;background:var(--yw);color:var(--bk);
+  border:var(--bd);padding:.28rem .65rem;box-shadow:3px 3px 0 var(--bk);
+  transform:rotate(-6deg);position:absolute;bottom:1.35rem;right:1.1rem;}
+/* expertise */
+.exl{display:flex;flex-direction:column;gap:.55rem;margin-top:.9rem;}
+.exi{display:flex;align-items:center;justify-content:space-between;
+  padding:.6rem .75rem;border:var(--bd);background:rgba(0,0,0,.04);transition:background .16s;}
+.exi:hover{background:rgba(0,0,0,.1);}
+.exn{font-size:.72rem;font-weight:500;}
+.exb{font-size:.54rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  background:var(--bk);color:var(--yw);padding:.17rem .5rem;}
+/* contact */
+.cnl{display:flex;flex-direction:column;gap:.5rem;margin-top:.9rem;}
+.cnk{display:flex;align-items:center;gap:.75rem;padding:.6rem .75rem;
+  border:var(--bd);background:rgba(0,0,0,.04);text-decoration:none;
+  color:var(--bk);transition:background .16s,color .16s;}
+.cnk:hover{background:var(--bk);color:var(--yw);}
+.cni{width:30px;height:30px;border:var(--bd);display:flex;align-items:center;
+  justify-content:center;font-size:.62rem;font-weight:700;
+  font-family:'Unbounded',sans-serif;flex-shrink:0;}
+.cnk:hover .cni{border-color:var(--yw);}
+.cnt{font-size:.72rem;font-weight:500;}
+.cns{font-size:.6rem;opacity:.5;}
+/* footer */
+footer{background:var(--bk);color:#F4EFE6;border-top:var(--bd);
+  padding:1.75rem 2.4rem;display:flex;justify-content:space-between;align-items:center;}
+.fl{display:flex;align-items:center;gap:.4rem;text-decoration:none;}
+.flinks{display:flex;gap:1.35rem;list-style:none;}
+.flinks a{font-size:.6rem;color:rgba(255,255,255,.38);text-decoration:none;
+  letter-spacing:.1em;text-transform:uppercase;transition:color .12s;}
+.flinks a:hover{color:var(--yw);}
+.fc{font-size:.6rem;color:rgba(255,255,255,.3);}
+ 
+/* ─── KEYFRAMES ─── */
+@keyframes msc{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.7);}}
+ 
+/* ─── RESPONSIVE ─── */
+@media(max-width:900px){
+  nav{padding:0 1rem;}.nlinks{display:none;}
+  .bento{grid-template-columns:1fr 1fr;padding:1rem;gap:.8rem;}
+  .ga,.gs1,.gs2,.gs3,.gst,.gmb,.gv1,.gv2,.gv3,.gv4,
+  .gpr,.gq,.gp1,.gp2,.gp3,.gct,.gex,.gcn{grid-column:span 2!important;grid-row:auto!important;}
+  h1{font-size:3.5rem;}
+  .hi{grid-template-columns:1fr;}.hr{text-align:left;max-width:none;}
+  footer{flex-direction:column;gap:.8rem;text-align:center;}
+  #lsvg{width:190px;height:164px;}
+  #lname{font-size:2rem;}#lbar{width:190px;}
+}
+</style>
+</head>
+<body>
+ 
+<div id="cdot"></div>
+<div id="cring"></div>
+ 
+<!-- ════════════════════════════════════════════════════════════════
+     LOADING SCREEN
+     Animation sequence:
+       200ms  Q arc draws counter-clockwise (upper-right → around → lower-right)
+       920ms  3 speed lines shoot out (staggered 90ms apart)
+      1180ms  brand name rises up
+      1380ms  progress row appears
+      1480ms  bar fills + counter ticks to 100 (1500ms)
+      2980ms  brief hold
+      3120ms  loader slides up off-screen, page entrance fires
+════════════════════════════════════════════════════════════════ -->
+<div id="loader">
+ 
+  <!--
+    Q MARK — yellow monochrome on black
+    Arc: white so it "glows" subtly against the black; lines: yellow
+    (the reverse of the nav colour scheme — creates cinematic contrast)
+  -->
+  <svg id="lsvg" viewBox="0 0 145 125" fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
+    <defs>
+      <!-- yellow glow for tech tail -->
+      <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <!-- Graph Nodes -->
+    <circle id="n1" cx="30" cy="30" r="12" stroke="#ffffff" stroke-width="8" fill="none"/>
+    <circle id="n2" cx="30" cy="90" r="12" stroke="#ffffff" stroke-width="8" fill="none"/>
+    <circle id="n3" cx="85" cy="60" r="24" stroke="#ffffff" stroke-width="8" fill="none"/>
+    <!-- Connections -->
+    <line id="c1" x1="30" y1="48" x2="30" y2="72" stroke="#ffffff" stroke-opacity="0.4" stroke-width="4" stroke-linecap="round"/>
+    <line id="c2" x1="45" y1="38" x2="59" y2="46" stroke="#ffffff" stroke-opacity="0.4" stroke-width="4" stroke-linecap="round"/>
+    <line id="c3" x1="45" y1="82" x2="59" y2="74" stroke="#ffffff" stroke-opacity="0.4" stroke-width="4" stroke-linecap="round"/>
+    <!-- Tech tail — brand yellow + glow -->
+    <path id="t1" d="M 106,81 L 120,95 h 10" stroke="#F5E642" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none" filter="url(#glow)"/>
+    <!-- Node Dot -->
+    <circle id="t2" cx="130" cy="95" r="5" fill="#F5E642" filter="url(#glow)"/>
+  </svg>
+ 
+  <div id="lbrand">
+    <div id="lname">Quic<span class="yw">k</span>o</div>
+    <div id="lsub">TECH SOLUTIONS</div>
+  </div>
+ 
+  <div id="lprogrow">
+    <div id="lbar"><div id="lfill"></div></div>
+    <div id="lpct">0%</div>
+  </div>
+ 
+</div>
+ 
+<!-- ════════════════════════════════════════════════════════════════
+     SVG SYMBOL DEFS  (nav + footer logos)
+════════════════════════════════════════════════════════════════ -->
+<svg width="0" height="0" style="position:absolute;overflow:hidden;">
+<defs>
+  <!-- nav: on yellow background — all black -->
+  <symbol id="qnav" viewBox="0 0 145 125">
+    <circle cx="30" cy="30" r="12" stroke="#080808" stroke-width="8" fill="none"/>
+    <circle cx="30" cy="90" r="12" stroke="#080808" stroke-width="8" fill="none"/>
+    <circle cx="85" cy="60" r="24" stroke="#080808" stroke-width="8" fill="none"/>
+    <line x1="30" y1="48" x2="30" y2="72" stroke="#080808" stroke-width="4" stroke-linecap="round"/>
+    <line x1="45" y1="38" x2="59" y2="46" stroke="#080808" stroke-width="4" stroke-linecap="round"/>
+    <line x1="45" y1="82" x2="59" y2="74" stroke="#080808" stroke-width="4" stroke-linecap="round"/>
+    <path d="M 106,81 L 120,95 h 10" stroke="#080808" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <circle cx="130" cy="95" r="5" fill="#080808"/>
+  </symbol>
+  <!-- footer: on black background — all yellow -->
+  <symbol id="qftr" viewBox="0 0 145 125">
+    <circle cx="30" cy="30" r="12" stroke="#F5E642" stroke-width="8" fill="none"/>
+    <circle cx="30" cy="90" r="12" stroke="#F5E642" stroke-width="8" fill="none"/>
+    <circle cx="85" cy="60" r="24" stroke="#F5E642" stroke-width="8" fill="none"/>
+    <line x1="30" y1="48" x2="30" y2="72" stroke="#F5E642" stroke-width="4" stroke-linecap="round"/>
+    <line x1="45" y1="38" x2="59" y2="46" stroke="#F5E642" stroke-width="4" stroke-linecap="round"/>
+    <line x1="45" y1="82" x2="59" y2="74" stroke="#F5E642" stroke-width="4" stroke-linecap="round"/>
+    <path d="M 106,81 L 120,95 h 10" stroke="#F5E642" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <circle cx="130" cy="95" r="5" fill="#F5E642"/>
+  </symbol>
+</defs>
+</svg>
+ 
+<!-- NAV -->
+<nav id="nav">
+  <a class="nlogo" href="#">
+    <svg class="nlogo-svg" viewBox="0 0 145 125"><use href="#qnav"/></svg>
+    <span class="nlogo-txt">uicko</span>
+  </a>
+  <ul class="nlinks">
+    <li><a href="#services">Services</a></li>
+    <li><a href="#work">Work</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+  <a href="#contact" class="ncta">Start a Project &rarr;</a>
+</nav>
+ 
+<!-- HERO -->
+<section class="hero" id="hero">
+  <canvas id="tc"></canvas>
+  <div class="hi">
+    <div>
+      <div class="hbadge" id="hbadge">
+        <span class="bp"></span>Pioneers in Microservices Architecture
+      </div>
+      <h1>
+        <span class="hl"><span class="hw">BUILT</span></span>
+        <span class="hl"><span class="hw fpk">FOR</span></span>
+        <span class="hl"><span class="hw fst">SCALE.</span></span>
+      </h1>
+    </div>
+    <div class="hr" id="hr">
+      <p>We architect distributed microservices that start fast and scale infinitely. API gateways, service meshes, event-driven systems — Quicko builds what modern software demands.</p>
+      <a class="hbtn" href="#work">See Our Work &darr;</a>
+    </div>
+  </div>
+  <div class="hstats">
+    <div class="hst"><div class="sn">99.9<span style="font-size:0.6em">%</span></div><div class="sl">Uptime SLA</div></div>
+    <div class="hst"><div class="sn">&lt;1<span style="font-size:0.6em">ms</span></div><div class="sl">P99 Latency</div></div>
+    <div class="hst"><div class="sn">2026</div><div class="sl">Founded</div></div>
+    <div class="hst"><div class="sn">Zero</div><div class="sl">Downtime Deploys</div></div>
+  </div>
+</section>
+ 
+<!-- MARQUEE BAR -->
+<div class="mbar">
+  <div class="mtrack">
+    <span class="mi my">Microservices<span class="ms">&mdash;</span></span>
+    <span class="mi mp">API Design<span class="ms">&mdash;</span></span>
+    <span class="mi mg">Service Mesh<span class="ms">&mdash;</span></span>
+    <span class="mi mb">Event-Driven<span class="ms">&mdash;</span></span>
+    <span class="mi mo">Cloud Native<span class="ms">&mdash;</span></span>
+    <span class="mi my">Docker / K8s<span class="ms">&mdash;</span></span>
+    <span class="mi mp">gRPC<span class="ms">&mdash;</span></span>
+    <span class="mi mg">Kafka<span class="ms">&mdash;</span></span>
+    <span class="mi mb">Distributed Systems<span class="ms">&mdash;</span></span>
+    <span class="mi mo">Zero Downtime<span class="ms">&mdash;</span></span>
+    <span class="mi my">Microservices<span class="ms">&mdash;</span></span>
+    <span class="mi mp">API Design<span class="ms">&mdash;</span></span>
+    <span class="mi mg">Service Mesh<span class="ms">&mdash;</span></span>
+    <span class="mi mb">Event-Driven<span class="ms">&mdash;</span></span>
+    <span class="mi mo">Cloud Native<span class="ms">&mdash;</span></span>
+    <span class="mi my">Docker / K8s<span class="ms">&mdash;</span></span>
+    <span class="mi mp">gRPC<span class="ms">&mdash;</span></span>
+    <span class="mi mg">Kafka<span class="ms">&mdash;</span></span>
+    <span class="mi mb">Distributed Systems<span class="ms">&mdash;</span></span>
+    <span class="mi mo">Zero Downtime<span class="ms">&mdash;</span></span>
+  </div>
+</div>
+ 
+<!-- BENTO GRID -->
+<div class="bento" id="bento">
+ 
+  <div class="card cy ga">
+    <span class="cl">About Quicko</span>
+    <div class="ch xl">We don't just build.<br>We <span style="color:var(--pk)">scale.</span></div>
+    <p class="cb">Quicko is the pioneer studio for microservices architecture. Founded in 2026, we help engineering teams decompose monoliths, design distributed APIs, and ship systems that grow without friction.<br><br>We obsess over latency, fault tolerance, and developer experience — so your team never has to choose between speed and reliability.</p>
+    <div class="dc dc1"></div><div class="dc dc2"></div>
+  </div>
+ 
+  <div class="card cpk gs1">
+    <span class="cl" style="color:rgba(255,255,255,.5)">Performance</span>
+    <div class="bn" style="color:#fff">&lt;1ms</div>
+    <div class="bl" style="color:rgba(255,255,255,.5)">P99 API Latency</div>
+  </div>
+  <div class="card cbk gs2">
+    <span class="cl" style="color:rgba(245,230,66,.5)">Reliability</span>
+    <div class="bn" style="color:var(--yw)">99.9%</div>
+    <div class="bl" style="color:rgba(255,255,255,.45)">SLA Guaranteed</div>
+  </div>
+  <div class="card cg gs3">
+    <span class="cl">Founded</span>
+    <div class="bn">2026</div>
+    <div class="bl">Born Distributed</div>
+  </div>
+  <div class="card cbl gst" id="services">
+    <span class="cl" style="color:rgba(255,255,255,.5)">What We Do</span>
+    <div class="ch lg" style="color:#fff">Services that scale.</div>
+    <div class="stk">Core Focus</div>
+  </div>
+ 
+  <!-- MS BANNER -->
+  <div class="card cbk gmb" style="padding:1.5rem 1.75rem;">
+    <div class="mbi">
+      <div class="mbt" style="color:var(--yw)">MICROSERVICES</div>
+      <div class="mbd"></div>
+      <div class="mbt" style="color:rgba(255,255,255,.3)">ARCHITECTURE</div>
+      <div class="mbd"></div>
+      <div class="mbs"><div class="mbr">
+        <span class="mbc">API Gateway</span><span class="mbc">Service Registry</span>
+        <span class="mbc">Load Balancing</span><span class="mbc">Circuit Breaker</span>
+        <span class="mbc">Event Streaming</span><span class="mbc">Saga Pattern</span>
+        <span class="mbc">CQRS</span><span class="mbc">Domain-Driven Design</span>
+        <span class="mbc">API Gateway</span><span class="mbc">Service Registry</span>
+        <span class="mbc">Load Balancing</span><span class="mbc">Circuit Breaker</span>
+        <span class="mbc">Event Streaming</span><span class="mbc">Saga Pattern</span>
+        <span class="mbc">CQRS</span><span class="mbc">Domain-Driven Design</span>
+      </div></div>
+    </div>
+  </div>
+ 
+  <div class="card cw gv1"><div class="si">MS</div><div class="ch md">Microservices Design</div><p class="sd">Domain decomposition, service contracts, and distributed data patterns done right.</p></div>
+  <div class="card co gv2"><div class="si">API</div><div class="ch md">API Engineering</div><p class="sd">REST, gRPC, GraphQL. Versioned, documented, and built for scale from day one.</p></div>
+  <div class="card cg gv3"><div class="si">OPS</div><div class="ch md">Cloud Native Ops</div><p class="sd">Kubernetes, Docker, CI/CD pipelines, zero-downtime deploys and observability stacks.</p></div>
+  <div class="card cpk gv4"><div class="si" style="color:#fff;border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)">AI</div><div class="ch md" style="color:#fff">AI Integration</div><p class="sd" style="color:rgba(255,255,255,.62)">LLM-powered services, inference APIs, and autonomous agents as microservice components.</p></div>
+ 
+  <div class="card cy gpr">
+    <span class="cl">Process</span>
+    <div class="ch lg">Our process is dead simple.</div>
+    <div class="steps">
+      <div class="step"><div class="stn">01</div><div class="stt">Map</div></div>
+      <div class="step"><div class="stn">02</div><div class="stt">Design</div></div>
+      <div class="step"><div class="stn">03</div><div class="stt">Build</div></div>
+      <div class="step"><div class="stn">04</div><div class="stt">Deploy</div></div>
+      <div class="step"><div class="stn">05</div><div class="stt">Scale</div></div>
+    </div>
+  </div>
+ 
+  <div class="card cbk gq">
+    <div class="bq" style="color:#fff">Monoliths are built. <span class="qh">Microservices</span> are engineered. There is a difference &mdash; and <span class="qh">Quicko</span> lives in it.</div>
+    <p style="margin-top:1.35rem;font-size:.6rem;color:rgba(255,255,255,.3);letter-spacing:.12em;text-transform:uppercase;">&mdash; The Quicko Manifesto</p>
+  </div>
+ 
+  <div class="card cg gp1" id="work">
+    <div class="pn">Project 01</div><div class="ch md">VaultHQ</div>
+    <p class="cb">Multi-tenant SaaS infra dashboard with real-time health monitoring, cost analytics, and distributed tracing across 40+ microservices.</p>
+    <div class="ptags"><span class="pt">React</span><span class="pt">Node.js</span><span class="pt">K8s</span><span class="pt">Prometheus</span></div>
+    <span class="pa">&nearr;</span>
+  </div>
+  <div class="card cbl gp2">
+    <div class="pn" style="color:rgba(255,255,255,.38)">Project 02</div><div class="ch md" style="color:#fff">Sprinto Pay</div>
+    <p class="cb" style="color:rgba(255,255,255,.62)">Event-driven fintech payment platform at 10k+ TPS. Saga-pattern microservices, Kafka event streaming, idempotent APIs.</p>
+    <div class="ptags"><span class="pt" style="border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.5)">Python</span><span class="pt" style="border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.5)">FastAPI</span><span class="pt" style="border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.5)">Kafka</span></div>
+    <span class="pa" style="color:#fff">&nearr;</span>
+  </div>
+  <div class="card co gp3">
+    <div class="pn">Project 03</div><div class="ch md">Looptask</div>
+    <p class="cb">Developer workflow automation. Microservice orchestration for CI/CD pipelines with a visual DAG builder and real-time deployment logs.</p>
+    <div class="ptags"><span class="pt">Go</span><span class="pt">gRPC</span><span class="pt">Redis</span><span class="pt">Docker</span></div>
+    <span class="pa">&nearr;</span>
+  </div>
+ 
+  <div class="card cbk gct" id="contact" style="display:flex;flex-direction:column;justify-content:space-between;">
+    <div>
+      <span class="cl" style="color:rgba(255,255,255,.3)">Let's Work Together</span>
+      <div class="ctah" style="color:#fff">Got a system<br>to <span class="inv">decom-</span><br>pose?</div>
+    </div>
+    <div class="cbtns">
+      <a href="mailto:quickotechsolutions@gmail.com" class="cbtn sol">Email Us &rarr;</a>
+      <a href="#" class="cbtn gho">Schedule a Call &rarr;</a>
+    </div>
+    <div class="cdeco">QK</div>
+  </div>
+ 
+  <div class="card cy gex">
+    <span class="cl">Expertise</span>
+    <div class="ch lg" style="margin-bottom:.4rem">What we're known for.</div>
+    <div class="exl">
+      <div class="exi"><span class="exn">API Gateway Design</span><span class="exb">Core</span></div>
+      <div class="exi"><span class="exn">Event-Driven Architecture</span><span class="exb">Core</span></div>
+      <div class="exi"><span class="exn">Monolith Decomposition</span><span class="exb">Signature</span></div>
+      <div class="exi"><span class="exn">Zero-Downtime Migration</span><span class="exb">Signature</span></div>
+    </div>
+  </div>
+ 
+  <div class="card cw gcn">
+    <span class="cl">Get In Touch</span>
+    <div class="ch md" style="margin-bottom:.4rem">We reply fast.<br>We build faster.</div>
+    <div class="cnl">
+      <a href="mailto:quickotechsolutions@gmail.com" class="cnk"><div class="cni">@</div><div><div class="cnt">quickotechsolutions@gmail.com</div><div class="cns">Primary Contact</div></div></a>
+      <a href="#" class="cnk"><div class="cni">Li</div><div><div class="cnt">Quicko Tech Solutions</div><div class="cns">LinkedIn</div></div></a>
+      <a href="#" class="cnk"><div class="cni">GH</div><div><div class="cnt">github.com/quicko</div><div class="cns">Open Source</div></div></a>
+    </div>
+  </div>
+ 
+</div><!-- /bento -->
+ 
+<footer>
+  <a class="fl" href="#">
+    <svg width="43" height="37" viewBox="0 0 145 125"><use href="#qftr"/></svg>
+    <span style="font-family:'Unbounded',sans-serif;font-weight:900;font-size:1rem;letter-spacing:-.044em;color:var(--yw);line-height:1;">uicko</span>
+  </a>
+  <ul class="flinks">
+    <li><a href="#services">Services</a></li>
+    <li><a href="#work">Work</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+  <div class="fc">&copy; 2026 Quicko Tech Solutions</div>
+</footer>
+ 
+<script>
+/* ── CURSOR ── */
+const cdot=document.getElementById('cdot'),cring=document.getElementById('cring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cdot.style.left=mx+'px';cdot.style.top=my+'px';});
+(function ar(){rx+=(mx-rx)*.1;ry+=(my-ry)*.1;cring.style.left=rx+'px';cring.style.top=ry+'px';requestAnimationFrame(ar);})();
+document.querySelectorAll('a,button,.card,.step,.exi,.cnk').forEach(el=>{
+  el.addEventListener('mouseenter',()=>cring.classList.add('on'));
+  el.addEventListener('mouseleave',()=>cring.classList.remove('on'));
+});
+ 
+/* ── THREE.JS ── */
+(function(){
+  const canvas=document.getElementById('tc');
+  const R=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+  R.setPixelRatio(Math.min(devicePixelRatio,2));
+  const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(45,1,.1,100);
+  C.position.z=4.2;
+  S.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.55,2),new THREE.MeshBasicMaterial({color:0x080808,wireframe:true,transparent:true,opacity:.13})));
+  const inn=new THREE.Mesh(new THREE.OctahedronGeometry(.85,1),new THREE.MeshBasicMaterial({color:0xFF2D78,wireframe:true,transparent:true,opacity:.09}));
+  S.add(inn);
+  const t1=new THREE.Mesh(new THREE.TorusGeometry(2.2,.014,8,80),new THREE.MeshBasicMaterial({color:0xF5E642,transparent:true,opacity:.18}));
+  t1.rotation.x=Math.PI/2.5;S.add(t1);
+  const t2=new THREE.Mesh(new THREE.TorusGeometry(2.7,.01,8,80),new THREE.MeshBasicMaterial({color:0x1DFFA0,transparent:true,opacity:.1}));
+  t2.rotation.x=Math.PI/4;S.add(t2);
+  const N=300,pos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){const r=2.8+Math.random()*1.5,th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1);pos[i*3]=r*Math.sin(ph)*Math.cos(th);pos[i*3+1]=r*Math.sin(ph)*Math.sin(th);pos[i*3+2]=r*Math.cos(ph);}
+  const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  S.add(new THREE.Points(pg,new THREE.PointsMaterial({color:0x080808,size:.022,transparent:true,opacity:.25})));
+  let ox=0,oy=0;
+  document.addEventListener('mousemove',e=>{ox=(e.clientX/innerWidth-.5)*2;oy=(e.clientY/innerHeight-.5)*2;});
+  function rsz(){const h=document.getElementById('hero');R.setSize(h.offsetWidth,h.offsetHeight);C.aspect=h.offsetWidth/h.offsetHeight;C.updateProjectionMatrix();}
+  rsz();window.addEventListener('resize',rsz);
+  const mesh=S.children[0];
+  (function anim(){requestAnimationFrame(anim);mesh.rotation.x+=.0016+oy*.0007;mesh.rotation.y+=.0022+ox*.0007;inn.rotation.x-=.002;inn.rotation.z+=.0014;t1.rotation.z+=.003;t2.rotation.z-=.002;C.position.x+=(ox*.45-C.position.x)*.028;C.position.y+=(-oy*.45-C.position.y)*.028;C.lookAt(S.position);R.render(S,C);})();
+})();
+ 
+/* ══════════════════════════════════════════════════════════════
+   LOADING SCREEN
+══════════════════════════════════════════════════════════════ */
+(function(){
+  const loader=document.getElementById('loader');
+  const nodes=[document.getElementById('n1'),document.getElementById('n2'),document.getElementById('n3')];
+  const links=[document.getElementById('c1'),document.getElementById('c2'),document.getElementById('c3')];
+  const tail=document.getElementById('t1');
+  const dot=document.getElementById('t2');
+  const brand=document.getElementById('lbrand');
+  const progrow=document.getElementById('lprogrow');
+  const fill=document.getElementById('lfill');
+  const pct=document.getElementById('lpct');
+ 
+  /* 1. Draw Nodes */
+  anime({
+    targets: nodes,
+    strokeDashoffset: [anime.setDashoffset, 0],
+    easing: 'easeInOutCubic',
+    duration: 800,
+    delay: anime.stagger(150, {start: 200}),
+  });
+
+  /* 2. Draw Links */
+  anime({
+    targets: links,
+    strokeDashoffset: [anime.setDashoffset, 0],
+    easing: 'easeOutExpo',
+    duration: 600,
+    delay: 700,
+  });
+
+  /* 3. Tech tail shoots out */
+  anime({
+    targets: tail,
+    strokeDashoffset: [anime.setDashoffset, 0],
+    easing: 'easeOutExpo',
+    duration: 400,
+    delay: 900,
+  });
+
+  /* 4. Node dot pops in */
+  anime({
+    targets: dot,
+    opacity: [0, 1],
+    scale: [0.3, 1],
+    easing: 'easeOutBack',
+    duration: 400,
+    delay: 1100,
+  });
+ 
+  /* 3. Brand name rises */
+  anime({
+    targets: brand,
+    opacity: [0, 1],
+    translateY: [16, 0],
+    easing: 'easeOutExpo',
+    duration: 520,
+    delay: 1280,
+  });
+ 
+  /* 4. Progress row appears */
+  anime({
+    targets: progrow,
+    opacity: [0, 1],
+    translateY: [8, 0],
+    easing: 'easeOutExpo',
+    duration: 420,
+    delay: 1460,
+  });
+ 
+  /* 5. Fill bar + tick counter */
+  const pobj = { v: 0 };
+  anime({
+    targets: pobj,
+    v: 100,
+    round: 1,
+    easing: 'easeInOutQuad',
+    duration: 1500,
+    delay: 1540,
+    update() {
+      fill.style.width = pobj.v + '%';
+      pct.textContent  = pobj.v + '%';
+    },
+    complete() {
+      /* 6. Pause then slide loader off screen */
+      setTimeout(() => {
+        anime({
+          targets: loader,
+          translateY: [0, '-100%'],
+          easing: 'easeInQuart',
+          duration: 720,
+          complete() {
+            loader.style.display = 'none';
+            runPage();
+          }
+        });
+      }, 260);
+    }
+  });
+})();
+ 
+/* ══════════════════════════════════════════════════════════════
+   PAGE ANIMATIONS  (fire after loader exits)
+══════════════════════════════════════════════════════════════ */
+function runPage(){
+  anime({targets:'#nav',translateY:['-100%','0%'],easing:'easeOutExpo',duration:800});
+  anime({targets:'.hw',translateY:['112%','0%'],easing:'easeOutExpo',duration:1000,
+    delay:anime.stagger(115,{start:100})});
+  anime({targets:'#hbadge',opacity:[0,1],translateY:[10,0],easing:'easeOutExpo',duration:650,delay:460});
+  anime({targets:'#hr',opacity:[0,1],translateX:[20,0],easing:'easeOutExpo',duration:750,delay:580});
+  anime({targets:'.hst',opacity:[0,1],translateY:[14,0],easing:'easeOutExpo',duration:650,
+    delay:anime.stagger(80,{start:720})});
+  document.querySelectorAll('.sn[data-count]').forEach(el=>{
+    const t=+el.dataset.count,o={v:0};
+    anime({targets:o,v:t,round:1,easing:'easeOutExpo',duration:2000,delay:850,
+      update(){el.textContent=Math.round(o.v)+(t>0?'+':'');} });
+  });
+ 
+  /* scroll reveal */
+  const cards=document.querySelectorAll('.card');
+  const obs=new IntersectionObserver(entries=>{
+    entries.forEach(e=>{
+      if(!e.isIntersecting)return;
+      const idx=[...cards].indexOf(e.target);
+      anime({targets:e.target,opacity:[0,1],translateY:[18,0],easing:'easeOutExpo',duration:640,delay:idx*25});
+      obs.unobserve(e.target);
+    });
+  },{threshold:.06});
+  cards.forEach(c=>obs.observe(c));
+ 
+  /* magnetic tilt */
+  cards.forEach(card=>{
+    card.addEventListener('mousemove',e=>{
+      const r=card.getBoundingClientRect();
+      anime({targets:card,rotateX:-(e.clientY-r.top-r.height/2)/r.height*2.6,
+        rotateY:(e.clientX-r.left-r.width/2)/r.width*2.6,
+        translateZ:8,easing:'easeOutElastic(1,.6)',duration:360});
+    });
+    card.addEventListener('mouseleave',()=>{
+      anime({targets:card,rotateX:0,rotateY:0,translateZ:0,easing:'easeOutElastic(1,.6)',duration:600});
+    });
+  });
+ 
+  /* step hover */
+  document.querySelectorAll('.step').forEach(s=>{
+    const n=s.querySelector('.stn');
+    s.addEventListener('mouseenter',()=>anime({targets:n,opacity:[.17,.65],scale:[1,1.1],easing:'easeOutBack',duration:250}));
+    s.addEventListener('mouseleave',()=>anime({targets:n,opacity:.17,scale:1,easing:'easeOutExpo',duration:280}));
+  });
+ 
+  /* CTA scramble */
+  const ctaEl=document.querySelector('.ctah');
+  const orig=ctaEl.innerHTML;
+  const CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ01!#$&*';
+  let active=false;
+  ctaEl.closest('.card').addEventListener('mouseenter',()=>{
+    if(active)return; active=true;
+    const txt=ctaEl.innerText; let f=0; const tot=Math.ceil(500/26);
+    const iv=setInterval(()=>{
+      f++; const p=f/tot;
+      ctaEl.innerText=txt.split('').map((c,i)=>{
+        if(c==='\n'||c===' ')return c;
+        if(i/txt.length<p)return c;
+        return CH[Math.floor(Math.random()*CH.length)];
+      }).join('');
+      if(f>=tot){clearInterval(iv);ctaEl.innerHTML=orig;active=false;}
+    },26);
+  });
+ 
+  /* smooth scroll */
+  document.querySelectorAll('a[href^="#"]').forEach(a=>{
+    a.addEventListener('click',e=>{
+      const t=document.querySelector(a.getAttribute('href'));
+      if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth'});}
+    });
+  });
+}
+</script>
+</body>
+</html>
